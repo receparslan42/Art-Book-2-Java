@@ -1,18 +1,18 @@
 plugins {
     alias(libs.plugins.android.application)
     // Kotlin serialization plugin for type safe routes and navigation arguments
-    id 'org.jetbrains.kotlin.plugin.serialization' version '2.0.21'
+    id 'org.jetbrains.kotlin.plugin.serialization' version '2.2.21'
     id 'androidx.navigation.safeargs'
 }
 
 android {
     namespace 'com.receparslan.artbook2'
-    compileSdk 35
+    compileSdkVersion 36
 
     defaultConfig {
         applicationId "com.receparslan.artbook2"
         minSdk 24
-        targetSdk 35
+        targetSdk 36
         versionCode 1
         versionName "1.0"
 

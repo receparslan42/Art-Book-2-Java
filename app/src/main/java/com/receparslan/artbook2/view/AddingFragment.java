@@ -23,6 +23,7 @@ import android.view.ViewGroup;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -50,8 +51,29 @@ public class AddingFragment extends Fragment {
 
     private Art art; // New art
 
-    // Activity result launcher for gallery
-    private final ActivityResultLauncher<Intent> activityResultLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+    // ActivityResultLauncher for system Photo Picker (API 33+) or visual media picking without storage permission
+    private final ActivityResultLauncher<PickVisualMediaRequest> pickMediaLauncher = registerForActivityResult(
+            new ActivityResultContracts.PickVisualMedia(), uri -> {
+                if (uri != null) {
+                    try {
+                        // Check the sdk version for ImageDecoder
+                        if (Build.VERSION.SDK_INT >= 28) {
+                            // Return the image uri to the image bitmap with decoder
+                            ImageDecoder.Source source = ImageDecoder.createSource(binding.getRoot().getContext().getContentResolver(), uri);
+                            art.setImage(ImageDecoder.decodeBitmap(source));
+                            binding.artImageView.setImageBitmap(art.getImage());
+                        }
+                    } catch (Exception e) {
+                        System.out.println(e.getMessage());
+                    }
+                } else {
+                    System.out.println("No media selected");
+                }
+            }
+    );
+
+    // Legacy gallery launcher for image selection
+    private final ActivityResultLauncher<Intent> legacyGalleryLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
         if (result.getResultCode() == RESULT_OK) {
             Intent intentFromResult = result.getData();
             if (intentFromResult != null) {
@@ -87,7 +109,7 @@ public class AddingFragment extends Fragment {
         if (isGranted) {
             // Permission granted and open the gallery
             Intent intentToGallery = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
-            activityResultLauncher.launch(intentToGallery);
+            legacyGalleryLauncher.launch(intentToGallery);
         } else {
             // Permission denied and show a toast message
             Toast.makeText(binding.getRoot().getContext(), "Permission needed to access the gallery", Toast.LENGTH_SHORT).show();
@@ -162,7 +184,9 @@ public class AddingFragment extends Fragment {
         binding.artImageView.setOnClickListener(v -> {
             // Check the sdk version for permission
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                requestPermission(v, Manifest.permission.READ_MEDIA_IMAGES);
+                pickMediaLauncher.launch(new PickVisualMediaRequest.Builder()
+                        .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE)
+                        .build());
             } else {
                 requestPermission(v, Manifest.permission.READ_EXTERNAL_STORAGE);
             }
@@ -221,7 +245,7 @@ public class AddingFragment extends Fragment {
         if (ContextCompat.checkSelfPermission(view.getContext(), permission) == PackageManager.PERMISSION_GRANTED) {
             // Permission granted
             Intent intentToGallery = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
-            activityResultLauncher.launch(intentToGallery);
+            legacyGalleryLauncher.launch(intentToGallery);
         } else if (getActivity() != null && ActivityCompat.shouldShowRequestPermissionRationale(getActivity(), permission)) {
             // Permission denied
             Snackbar.make(view, "Permission needed to access the gallery", Snackbar.LENGTH_INDEFINITE).setAction("Allow", v -> requestPermissionLauncher.launch(permission)).show();
