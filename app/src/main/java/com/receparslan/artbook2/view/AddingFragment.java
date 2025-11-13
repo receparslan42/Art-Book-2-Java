@@ -1,9 +1,9 @@
 package com.receparslan.artbook2.view;
 
+import static android.Manifest.permission.READ_EXTERNAL_STORAGE;
 import static android.app.Activity.RESULT_OK;
 import static android.content.Context.MODE_PRIVATE;
 
-import android.Manifest;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -183,13 +183,13 @@ public class AddingFragment extends Fragment {
         // Open the gallery when the art image is clicked and the permission is granted
         binding.artImageView.setOnClickListener(v -> {
             // Check the sdk version for permission
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
                 pickMediaLauncher.launch(new PickVisualMediaRequest.Builder()
                         .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE)
                         .build());
-            } else {
-                requestPermission(v, Manifest.permission.READ_EXTERNAL_STORAGE);
-            }
+            else
+                requestPermission(v);
+
         });
 
         final String finalKey = key; // Final key for lambda expression
@@ -240,18 +240,18 @@ public class AddingFragment extends Fragment {
     }
 
     // Request permission
-    public void requestPermission(View view, String permission) {
+    public void requestPermission(View view) {
         // Check the permission
-        if (ContextCompat.checkSelfPermission(view.getContext(), permission) == PackageManager.PERMISSION_GRANTED) {
+        if (ContextCompat.checkSelfPermission(view.getContext(), READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
             // Permission granted
             Intent intentToGallery = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
             legacyGalleryLauncher.launch(intentToGallery);
-        } else if (getActivity() != null && ActivityCompat.shouldShowRequestPermissionRationale(getActivity(), permission)) {
+        } else if (getActivity() != null && ActivityCompat.shouldShowRequestPermissionRationale(getActivity(), READ_EXTERNAL_STORAGE)) {
             // Permission denied
-            Snackbar.make(view, "Permission needed to access the gallery", Snackbar.LENGTH_INDEFINITE).setAction("Allow", v -> requestPermissionLauncher.launch(permission)).show();
+            Snackbar.make(view, "Permission needed to access the gallery", Snackbar.LENGTH_INDEFINITE).setAction("Allow", v -> requestPermissionLauncher.launch(READ_EXTERNAL_STORAGE)).show();
         } else {
             // Request permission
-            requestPermissionLauncher.launch(permission);
+            requestPermissionLauncher.launch(READ_EXTERNAL_STORAGE);
         }
     }
 

@@ -39,7 +39,6 @@ Data model: `model/Art.java`
 
 Permissions (handled at runtime as needed):
 - `READ_EXTERNAL_STORAGE` (maxSdkVersion 32)
-- `READ_MEDIA_VISUAL_USER_SELECTED` (for the system Photo Picker and user-selected media on newer Android)
 
 Package name: `com.receparslan.artbook2`
 
