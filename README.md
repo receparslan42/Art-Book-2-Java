@@ -31,11 +31,11 @@ Data model: `model/Art.java`
 
 ## Requirements
 
-- Android Studio (Giraffe+ recommended) with Android Gradle Plugin
+- A recent Android Studio version that supports Android Gradle Plugin 9.5
 - Android SDK
 - Minimum SDK: 24
-- Compile/Target SDK: 36
-- Java 11
+- Compile/Target SDK: 37
+- JDK 17 or newer to build (the app code targets Java 11)
 
 Permissions (handled at runtime as needed):
 - `READ_EXTERNAL_STORAGE` (maxSdkVersion 32)
@@ -85,15 +85,16 @@ If PowerShell execution policy blocks the script, you can run `Set-ExecutionPoli
 - Uses AndroidX Activity Result APIs.
 - On API 33+, uses the system Photo Picker (no storage permission required).
 - On API <= 32, requests `READ_EXTERNAL_STORAGE` and launches the legacy gallery intent.
-- Images are resized before saving (e.g., max dimension 300px) and compressed to PNG to reduce DB size.
+- Large photos are opened in a smaller size, then resized to at most 300px and compressed to PNG before saving.
+- The art name and image are required. A short message is shown if something is missing or a database operation fails.
+- The selected image is kept when the screen rotates, and the screens scroll in landscape.
+- Supports light and dark themes.
 
 ## Dependencies (key)
 
 Managed via `gradle/libs.versions.toml` and `app/build.gradle`:
-- AndroidX AppCompat, Material, ConstraintLayout, RecyclerView/GridLayout
-- Navigation Component (fragment, ui, dynamic-features, testing, compose integration)
-- Fragment KTX
-- Kotlinx Serialization JSON (present; useful if you later add remote/JSON features)
+- AndroidX AppCompat, Activity, Fragment, Material, ConstraintLayout, GridLayout
+- Navigation Component (fragment, ui) with Safe Args
 
 ## Screenshots
 

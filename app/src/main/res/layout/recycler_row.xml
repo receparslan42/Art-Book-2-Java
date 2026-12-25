@@ -33,10 +33,10 @@
         <TextView
             android:id="@+id/artNameTextView"
             android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:textColor="@color/black"
+            android:layout_height="wrap_content"
+            android:textColor="?attr/colorOnSurface"
             android:textSize="32sp"
-            app:layout_gravity="fill" />
+            app:layout_columnWeight="1" />
     </androidx.gridlayout.widget.GridLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

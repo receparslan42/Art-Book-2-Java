@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -55,6 +56,8 @@ public class ShowFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        artList = new ArrayList<>(); // Initialize the list of arts
+
         // Get the arts from the database
         try (SQLiteDatabase database = view.getContext().openOrCreateDatabase("Arts", MODE_PRIVATE, null)) {
             database.execSQL("CREATE TABLE IF NOT EXISTS arts (id INTEGER PRIMARY KEY, name VARCHAR, artist VARCHAR, date VARCHAR, image BLOB)");
@@ -67,8 +70,6 @@ public class ShowFragment extends Fragment {
                 int dateIdx = cursor.getColumnIndex("date");
                 int imageIdx = cursor.getColumnIndex("image");
 
-                // Initialize the list of arts
-                artList = new ArrayList<>();
                 while (cursor.moveToNext()) {
                     Art art = new Art();
                     art.setId(cursor.getInt(artIDIdx));
@@ -78,11 +79,9 @@ public class ShowFragment extends Fragment {
                     art.setImage(BitmapFactory.decodeByteArray(cursor.getBlob(imageIdx), 0, cursor.getBlob(imageIdx).length));
                     artList.add(art);
                 }
-            } catch (Exception e) {
-                System.out.println(e.getMessage());
             }
         } catch (Exception e) {
-            System.out.println(e.getMessage());
+            Toast.makeText(view.getContext(), R.string.list_load_failed, Toast.LENGTH_SHORT).show();
         }
 
         // Set the recycler view

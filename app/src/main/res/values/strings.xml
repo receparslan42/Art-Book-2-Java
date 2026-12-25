@@ -9,4 +9,12 @@
     <string name="artist_name">Artist Name</string>
     <string name="design_date_of_the_art">Design Date of the Art</string>
     <string name="save">SAVE</string>
+    <string name="delete_question">Are you sure you want to delete?</string>
+    <string name="enter_art_name">Please enter the art name</string>
+    <string name="select_image_first">Please select an image</string>
+    <string name="image_load_failed">The image could not be opened</string>
+    <string name="art_load_failed">The artwork could not be loaded</string>
+    <string name="list_load_failed">The artworks could not be loaded</string>
+    <string name="save_failed">The artwork could not be saved</string>
+    <string name="delete_failed">The artwork could not be deleted</string>
 </resources>

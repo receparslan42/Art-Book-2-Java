@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -70,10 +71,11 @@ public class DetailFragment extends Fragment {
                     art.setArtistName(cursor.getString(artistNameIdx));
                     art.setDate(cursor.getString(dateIdx));
                     art.setImage(BitmapFactory.decodeByteArray(cursor.getBlob(imageIdx), 0, cursor.getBlob(imageIdx).length));
-                }
+                } else
+                    Toast.makeText(view.getContext(), R.string.art_load_failed, Toast.LENGTH_SHORT).show();
             }
         } catch (Exception e) {
-            System.out.println(e.getMessage());
+            Toast.makeText(view.getContext(), R.string.art_load_failed, Toast.LENGTH_SHORT).show();
         }
 
         // Set the art details
@@ -92,7 +94,7 @@ public class DetailFragment extends Fragment {
         // Delete the selected art
         binding.deleteButton.setOnClickListener(v -> {
             AlertDialog.Builder confirmDialog = new AlertDialog.Builder(view.getContext());
-            confirmDialog.setMessage("Are you sure want to delete?");
+            confirmDialog.setMessage(R.string.delete_question);
             confirmDialog.setPositiveButton("Yes", (dialogInterface, i) -> {
                 String query = "DELETE FROM arts WHERE id = ?";
 
@@ -100,7 +102,11 @@ public class DetailFragment extends Fragment {
                 try (SQLiteDatabase database = view.getContext().openOrCreateDatabase("Arts", MODE_PRIVATE, null);
                      SQLiteStatement statement = database.compileStatement(query)) {
                     statement.bindLong(1, art.getId());
-                    statement.execute();
+                    statement.executeUpdateDelete();
+                } catch (Exception e) {
+                    // Stay on this screen if the art could not be deleted
+                    Toast.makeText(view.getContext(), R.string.delete_failed, Toast.LENGTH_SHORT).show();
+                    return;
                 }
 
                 // Go to the home page

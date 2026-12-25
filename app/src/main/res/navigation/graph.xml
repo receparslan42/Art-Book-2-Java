@@ -23,7 +23,9 @@
         tools:layout="@layout/fragment_adding">
         <action
             android:id="@+id/action_addingFragment_to_showFragment"
-            app:destination="@id/showFragment" />
+            app:destination="@id/showFragment"
+            app:popUpTo="@id/showFragment"
+            app:popUpToInclusive="true" />
         <argument
             android:name="Key"
             app:argType="string" />
@@ -39,7 +41,9 @@
         tools:layout="@layout/fragment_detail">
         <action
             android:id="@+id/action_detailFragment_to_showFragment"
-            app:destination="@id/showFragment" />
+            app:destination="@id/showFragment"
+            app:popUpTo="@id/showFragment"
+            app:popUpToInclusive="true" />
         <argument
             android:name="ArtID"
             app:argType="integer" />

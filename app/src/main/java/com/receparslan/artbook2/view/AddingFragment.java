@@ -4,6 +4,7 @@ import static android.Manifest.permission.READ_EXTERNAL_STORAGE;
 import static android.app.Activity.RESULT_OK;
 import static android.content.Context.MODE_PRIVATE;
 
+import android.annotation.SuppressLint;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -39,6 +40,7 @@ import com.receparslan.artbook2.databinding.FragmentAddingBinding;
 import com.receparslan.artbook2.model.Art;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 
 
@@ -46,63 +48,24 @@ public class AddingFragment extends Fragment {
 
     FragmentAddingBinding binding; // View binding
 
-    // Smaller image for save the database
-    private Bitmap smallerImage;
-
     private Art art; // New art
+
+    private Uri selectedImageUri; // Selected image, kept when the screen rotates
 
     // ActivityResultLauncher for system Photo Picker (API 33+) or visual media picking without storage permission
     private final ActivityResultLauncher<PickVisualMediaRequest> pickMediaLauncher = registerForActivityResult(
             new ActivityResultContracts.PickVisualMedia(), uri -> {
-                if (uri != null) {
-                    try {
-                        // Check the sdk version for ImageDecoder
-                        if (Build.VERSION.SDK_INT >= 28) {
-                            // Return the image uri to the image bitmap with decoder
-                            ImageDecoder.Source source = ImageDecoder.createSource(binding.getRoot().getContext().getContentResolver(), uri);
-                            art.setImage(ImageDecoder.decodeBitmap(source));
-                            binding.artImageView.setImageBitmap(art.getImage());
-                        }
-                    } catch (Exception e) {
-                        System.out.println(e.getMessage());
-                    }
-                } else {
-                    System.out.println("No media selected");
-                }
+                if (uri != null)
+                    showSelectedImage(uri);
             }
     );
 
     // Legacy gallery launcher for image selection
     private final ActivityResultLauncher<Intent> legacyGalleryLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
-        if (result.getResultCode() == RESULT_OK) {
-            Intent intentFromResult = result.getData();
-            if (intentFromResult != null) {
-                Uri imageUri = intentFromResult.getData();
-                if (imageUri != null) {
-                    try {
-                        // Check the sdk version for ImageDecoder
-                        if (Build.VERSION.SDK_INT >= 28) {
-                            // Return the image uri to the image bitmap with decoder
-                            ImageDecoder.Source source = ImageDecoder.createSource(binding.getRoot().getContext().getContentResolver(), imageUri);
-                            art.setImage(ImageDecoder.decodeBitmap(source));
-                            binding.artImageView.setImageBitmap(art.getImage());
-                        } else {
-                            // Return the image uri to the image bitmap with old way
-                            ContentResolver contentResolver = binding.getRoot().getContext().getContentResolver();
-                            try (InputStream inputStream = contentResolver.openInputStream(imageUri)) {
-                                art.setImage(BitmapFactory.decodeStream(inputStream));
-                                binding.artImageView.setImageBitmap(art.getImage());
-                            } catch (Exception e) {
-                                System.out.println(e.getMessage());
-                            }
-                        }
-                    } catch (Exception e) {
-                        System.out.println(e.getMessage());
-                    }
-                }
-            }
-        }
+        if (result.getResultCode() == RESULT_OK && result.getData() != null && result.getData().getData() != null)
+            showSelectedImage(result.getData().getData());
     });
+
     // Request permission launcher
     private final ActivityResultLauncher<String> requestPermissionLauncher = registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
         // Check the permission
@@ -134,6 +97,8 @@ public class AddingFragment extends Fragment {
         return viewGroup;
     }
 
+    // The saved image is at most 300 pixels, so a background thread is not used
+    @SuppressLint("ThreadConstraint")
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
@@ -174,11 +139,19 @@ public class AddingFragment extends Fragment {
                     binding.artistEditText.setText(art.getArtistName());
                     binding.artTimeEditText.setText(art.getDate());
                     binding.artImageView.setImageBitmap(art.getImage());
+                } else {
+                    showMessage(R.string.art_load_failed);
+                    binding.saveButton.setEnabled(false);
                 }
             } catch (Exception e) {
-                System.out.println(e.getMessage());
+                showMessage(R.string.art_load_failed);
+                binding.saveButton.setEnabled(false);
             }
         }
+
+        // Show the selected image again after the screen rotates
+        if (savedInstanceState != null && savedInstanceState.getString("selectedImageUri") != null)
+            showSelectedImage(Uri.parse(savedInstanceState.getString("selectedImageUri")));
 
         // Open the gallery when the art image is clicked and the permission is granted
         binding.artImageView.setOnClickListener(v -> {
@@ -196,47 +169,126 @@ public class AddingFragment extends Fragment {
 
         // Save the art to the database and go back to the home page when the save button is clicked
         binding.saveButton.setOnClickListener(v -> {
+            // Ignore the second click of a double tap
+            if (!v.isEnabled())
+                return;
+
             // Set the art properties from the inputs
-            art.setName(binding.artNameEditText.getText().toString());
+            art.setName(binding.artNameEditText.getText().toString().trim());
             art.setArtistName(binding.artistEditText.getText().toString());
             art.setDate(binding.artTimeEditText.getText().toString());
 
-            // Check the image is selected
-            if (art.getImage() == null) {
-                binding.artImageView.callOnClick();
-            } else {
-                // Make the selected image smaller and compress it
-                ByteArrayOutputStream compressedImage = new ByteArrayOutputStream();
-                smallerImage = makeSmallerImage(art.getImage(), 300);
-                smallerImage.compress(Bitmap.CompressFormat.PNG, 50, compressedImage);
-
-                String query; // Query for database
-
-                // Set the query for the database
-                if (finalKey.equals("edit"))
-                    query = "UPDATE  arts SET name = ?, artist = ?, date = ?, image = ? WHERE id = ?";
-                else
-                    query = "INSERT INTO arts (name, artist, date, image) VALUES (?,?,?,?)";
-
-                // Save the art to the database
-                try (SQLiteDatabase database = view.getContext().openOrCreateDatabase("Arts", MODE_PRIVATE, null)) {
-                    SQLiteStatement sqLiteStatement = database.compileStatement(query);
-                    sqLiteStatement.bindString(1, art.getName());
-                    sqLiteStatement.bindString(2, art.getArtistName());
-                    sqLiteStatement.bindString(3, art.getDate());
-                    sqLiteStatement.bindBlob(4, compressedImage.toByteArray());
-                    if (finalKey.equals("edit"))
-                        sqLiteStatement.bindLong(5, art.getId());
-                    sqLiteStatement.execute();
-                } catch (Exception e) {
-                    System.out.println(e.getMessage());
-                }
-
-                // Go back to the home page
-                NavDirections action = AddingFragmentDirections.actionAddingFragmentToShowFragment();
-                Navigation.findNavController(v).navigate(action);
+            // Check the name is entered and the image is selected
+            if (art.getName().isEmpty()) {
+                showMessage(R.string.enter_art_name);
+                return;
             }
+            if (art.getImage() == null) {
+                showMessage(R.string.select_image_first);
+                return;
+            }
+
+            v.setEnabled(false);
+
+            // Make the selected image smaller and compress it for the database
+            ByteArrayOutputStream compressedImage = new ByteArrayOutputStream();
+            Bitmap smallerImage = makeSmallerImage(art.getImage(), 300);
+            smallerImage.compress(Bitmap.CompressFormat.PNG, 50, compressedImage);
+
+            String query; // Query for database
+
+            // Set the query for the database
+            if (finalKey.equals("edit"))
+                query = "UPDATE  arts SET name = ?, artist = ?, date = ?, image = ? WHERE id = ?";
+            else
+                query = "INSERT INTO arts (name, artist, date, image) VALUES (?,?,?,?)";
+
+            // Save the art to the database
+            boolean isSaved;
+            try (SQLiteDatabase database = view.getContext().openOrCreateDatabase("Arts", MODE_PRIVATE, null);
+                 SQLiteStatement sqLiteStatement = database.compileStatement(query)) {
+                sqLiteStatement.bindString(1, art.getName());
+                sqLiteStatement.bindString(2, art.getArtistName());
+                sqLiteStatement.bindString(3, art.getDate());
+                sqLiteStatement.bindBlob(4, compressedImage.toByteArray());
+                if (finalKey.equals("edit")) {
+                    sqLiteStatement.bindLong(5, art.getId());
+                    isSaved = sqLiteStatement.executeUpdateDelete() > 0;
+                } else
+                    isSaved = sqLiteStatement.executeInsert() != -1;
+            } catch (Exception e) {
+                isSaved = false;
+            }
+
+            // Stay on this screen if the art could not be saved
+            if (!isSaved) {
+                showMessage(R.string.save_failed);
+                v.setEnabled(true);
+                return;
+            }
+
+            // Go back to the home page
+            NavDirections action = AddingFragmentDirections.actionAddingFragmentToShowFragment();
+            Navigation.findNavController(v).navigate(action);
         });
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (selectedImageUri != null)
+            outState.putString("selectedImageUri", selectedImageUri.toString());
+    }
+
+    // Show a short message
+    private void showMessage(int message) {
+        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+    }
+
+    // Show the image selected from the gallery
+    // It is opened in a smaller size, so a background thread is not used
+    @SuppressLint("ThreadConstraint")
+    private void showSelectedImage(Uri uri) {
+        try {
+            art.setImage(decodeImage(uri));
+            binding.artImageView.setImageBitmap(art.getImage());
+            selectedImageUri = uri;
+        } catch (Exception e) {
+            showMessage(R.string.image_load_failed);
+        }
+    }
+
+    // Open the image in a smaller size, because very large photos crash the app
+    private Bitmap decodeImage(Uri uri) throws IOException {
+        ContentResolver contentResolver = requireContext().getContentResolver();
+
+        // Check the sdk version for ImageDecoder
+        if (Build.VERSION.SDK_INT >= 28) {
+            ImageDecoder.Source source = ImageDecoder.createSource(contentResolver, uri);
+            return ImageDecoder.decodeBitmap(source, (decoder, info, s) ->
+                    decoder.setTargetSampleSize(getSampleSize(info.getSize().getWidth(), info.getSize().getHeight())));
+        }
+
+        // Read only the size of the image first
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        try (InputStream inputStream = contentResolver.openInputStream(uri)) {
+            BitmapFactory.decodeStream(inputStream, null, options);
+        }
+
+        options.inSampleSize = getSampleSize(options.outWidth, options.outHeight);
+        options.inJustDecodeBounds = false;
+        try (InputStream inputStream = contentResolver.openInputStream(uri)) {
+            Bitmap image = BitmapFactory.decodeStream(inputStream, null, options);
+            if (image == null)
+                throw new IOException("The image could not be decoded");
+            return image;
+        }
+    }
+
+    // Find how many times the image should be made smaller
+    private int getSampleSize(int width, int height) {
+        return Math.max(1, Math.max(width, height) / 1024);
     }
 
     // Request permission
@@ -271,6 +323,7 @@ public class AddingFragment extends Fragment {
             height = maximumSize;
             width = (int) (height * bitmapRatio);
         }
-        return Bitmap.createScaledBitmap(image, width, height, true);
+        // A very thin image must be at least 1 pixel wide and high
+        return Bitmap.createScaledBitmap(image, Math.max(1, width), Math.max(1, height), true);
     }
 }
